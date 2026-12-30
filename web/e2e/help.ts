@@ -37,7 +37,7 @@ export const signInToDesk = async (page: Page, email = "asha@example.test") => {
     await page.getByLabel("Code from your authenticator app").fill("123456");
     await page.getByRole("button", { name: "Confirm" }).click();
   }
-  await expect(page.getByRole("heading", { level: 1 })).not.toHaveText("Sign in");
+  await expect(page.getByRole("heading", { level: 1 })).not.toHaveText(/^(Sign in|One more step)$/);
 };
 /** What every sensitive action asks for when the sign-in is old. The action then goes on by itself. */
 export const confirmItIsYou = async (page: Page) => {

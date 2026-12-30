@@ -39,7 +39,7 @@ Three layers. Components may use only the second.
 { "accent": "#7a3414", "highlight": "#e0a030", "font": "anek", "radius": 14, "mode": "auto", "density": "comfortable" }
 ```
 
-The server validates the theme, derives the hover, soft and dark accents and the gradient of the side menu, and **rejects or adjusts any colour that fails contrast**. Tenants never supply raw CSS: it can hide a price, fake a label or leak data. Stripe's Appearance API takes the same allowlist approach.
+The server validates the theme, derives the hover, soft and dark accents and the colour of the side menu, and **rejects or adjusts any colour that fails contrast**. Tenants never supply raw CSS: it can hide a price, fake a label or leak data. Stripe's Appearance API takes the same allowlist approach.
 
 Contrast floor: 4.5:1 for text, 3:1 for control borders and focus. The test covers three themes in two modes, and the brand and signal roles: 288 pairs. Property tests in `theme.rs` check the same pairs for any two colours a tenant can pick.
 
@@ -69,7 +69,7 @@ Every component ships with these states: default, hover, focus, disabled, loadin
 | **Button** | One primary per region. Label says what happens: "Send order", not "Submit" |
 | **State tag** | Word plus colour, never colour alone |
 | **Table** | Numbers right-aligned, headings stay visible, scrolls inside its own frame on phones |
-| **Workspace** | Desk, Trade and the Console share one frame. Departments stand at the side on the gradient of the tenant, and the pages of the open one across the top. The frame is as high as the screen: only the page scrolls. The side menu can shrink to icons, and the choice is kept on the device. A phone gets a drawer with every page |
+| **Workspace** | Desk, Trade and the Console share one frame. Departments stand at the side on one solid colour of the tenant, and the pages of the open one across the top. The frame is as high as the screen: only the page scrolls. The side menu can shrink to icons, and the choice is kept on the device. A phone gets a drawer with every page |
 | **Account menu** | At the foot of the side menu, on a phone at the top. Name, email, security, and "Sign out" in words. If signing out fails, the menu says so and stays open |
 | **Sign-in page** | Two halves: who you are dealing with, and the form. On a phone the first half is a slim header. Store, Desk and Trade show the tenant's name, logo and colours |
 | **Password** | Can be shown while typing. A new one says in words how good it is |

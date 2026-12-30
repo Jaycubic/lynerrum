@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import * as staff from "@lynerrum/client/staff";
-import { lazy, Suspense, useEffect, useState, type ComponentType } from "react";
+import { lazy, Suspense, useLayoutEffect, useState, type ComponentType } from "react";
 import { Route, Routes, useNavigate } from "react-router";
 import { useGet } from "../lib/api";
 import { useSessionEnd, useSignOut } from "../lib/session";
@@ -73,7 +73,8 @@ function Inside() {
   const me = useStaff(), shop = useShopInfo(), go = useNavigate(), say = useToast(), [finding, setFinding] = useState(false);
   const today = useGet(me.can("reports:read") ? staff.today() : null, { stale: 30_000, every: 60_000 }).data;
   const out = useSignOut(staff.signOut, staff.session, () => { void go("/"); say("You are signed out."); });
-  useEffect(() => {
+  // Before the first paint: a shortcut pressed as soon as the page shows must not be lost.
+  useLayoutEffect(() => {
     const keys = (e: KeyboardEvent) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setFinding((f) => !f); } };
     window.addEventListener("keydown", keys); return () => window.removeEventListener("keydown", keys);
   }, []);

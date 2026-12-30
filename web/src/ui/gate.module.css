@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
-.gate{--gate-ground:radial-gradient(20rem 11rem at 100% 0,color-mix(in srgb,var(--ly-signal) 55%,transparent),transparent),linear-gradient(170deg,var(--ly-brand-raised),var(--ly-brand) 45%,var(--ly-brand-deep));--gate-ink:var(--ly-on-brand);--gate-soft:var(--ly-on-brand-soft);--gate-rule:var(--ly-brand-line);--gate-sum:var(--ly-signal);flex:1;display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr)}
+.gate{--gate-ground:var(--ly-brand);--gate-ink:var(--ly-on-brand);--gate-soft:var(--ly-on-brand-soft);--gate-rule:var(--ly-brand-line);--gate-sum:var(--ly-signal);flex:1;display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr)}
 .about{position:relative;isolation:isolate;display:flex;flex-direction:column;justify-content:space-between;gap:var(--ly-12);padding:clamp(1.5rem,3.5vw,3.5rem);background:var(--gate-ground);color:var(--gate-ink)}
 /* Ruled paper: the ground on which every sum of this product stands. */
 .about::before{content:"";position:absolute;inset:0;z-index:-1;background:repeating-linear-gradient(transparent 0 39px,var(--gate-rule) 39px 40px);opacity:.42;mask-image:linear-gradient(200deg,transparent 30%,#000)}
