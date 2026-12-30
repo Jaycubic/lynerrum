@@ -57,7 +57,8 @@ createServer((req, res) => {
   const kind = page?.[3] ?? (under(path, "/checkout") ? "pays" : "store"), info = shopInfo();
   let html = readFileSync(join(dist, `${page?.[1] ?? "index"}.html`), "utf8"), style: string | null = null;
   let head = page ? `<title>${page[2]}</title><meta name="robots" content="noindex">` : `<title>${escape(info.name)}</title><meta name="description" content="${escape(info.tagline ?? "")}">`;
-  if (kind === "store" || !page || kind === "panel") {
+  // Desk and Trade are in the look of the shop too. The Console and the landing page are Lynerrum's own.
+  if (page?.[1] !== "operator" && kind !== "welcome") {
     style = themeCss(info.theme, info.theme_css); head += `<style>${style}</style>`;
     html = html.replace("<!--lynerrum:data-->", () => `<script type="application/json" id="lynerrum-data">${data({ "/shop/info": info, ...productAt(path), ...(kind === "panel" ? { panel: { origins: embedOrigins() } } : {}) })}</script>`);
   }

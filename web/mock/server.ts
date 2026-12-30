@@ -83,7 +83,7 @@ function quote(req: QuoteRequest, trade?: Organisation, place = true): Quote {
 }
 
 // ---- the shop
-const themeCss = () => { const d = derive(db.shop.theme.accent) ?? derive("#0b4a7a"); return { light: d?.light ?? {}, dark: d?.dark ?? {} }; };
+const themeCss = () => { const d = derive(db.shop.theme.accent, db.shop.theme.highlight) ?? derive("#0b4a7a"); return { light: d?.light ?? {}, dark: d?.dark ?? {} }; };
 // ---- Google sign-in. No request leaves this machine.
 const google = { enabled: true, client_id: "000000000000-example.apps.googleusercontent.com" as string | null, secret_set: true, shop: null as string | null };
 const googleAnswer = (): GoogleSignIn => ({ enabled: google.enabled, client_id: google.client_id, secret_set: google.secret_set, shop_redirect_uri_set: google.shop !== null, shop_redirect_uri: google.shop ?? "https://shop.example.test/sign-in/google", desk_redirect_uri: "https://shop.example.test/desk/sign-in/google" });

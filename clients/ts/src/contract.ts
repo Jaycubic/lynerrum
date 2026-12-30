@@ -144,7 +144,8 @@ export interface QuoteRequest { lines: { variant_id: Id; quantity: number }[]; c
 
 // ---------------------------------------------------------------- shop, for anyone
 
-export interface Theme { accent: string; font: "anek" | "system" | "serif"; radius: number; mode: "auto" | "light" | "dark"; density: "comfortable" | "compact" }
+/** `highlight` is a second colour, for the side menu of Desk and Trade. */
+export interface Theme { accent: string; highlight?: string; font: "anek" | "system" | "serif"; radius: number; mode: "auto" | "light" | "dark"; density: "comfortable" | "compact" }
 export interface ShopInfo {
   name: string; tagline: string | null; logo: Media | null; currency: string; locale: string; theme: Theme;
   /** Ready CSS variables, already checked for contrast. */

@@ -41,8 +41,9 @@ function Editor({ saved, logo: oldLogo, home }: { saved: ShopSettings; logo: Med
   const [logo, setLogo] = useState<Media[]>(oldLogo && saved.logo_id ? [oldLogo] : []), [pics, setPics] = useState<Media[]>(home.flatMap((h) => h.type === "hero" && h.media ? [h.media] : []));
   const set = <K extends keyof ShopSettings>(k: K, x: ShopSettings[K]) => setV((o) => ({ ...o, [k]: x })), legal = (k: keyof ShopSettings["legal"], x: string) => set("legal", { ...v.legal, [k]: k === "gstin" ? x.toUpperCase() || null : x }), theme = <K extends keyof Theme>(k: K, x: Theme[K]) => set("theme", { ...v.theme, [k]: x });
   const send = useSend(staff.saveShopSettings, { again: fresh.again, refresh: ["/shop/info"], done: (next) => { client.setQueryData(keyOf(staff.shopSettings()), next); setV(next); say("Settings saved. Shoppers see them now."); } });
-  const changed = JSON.stringify(v) !== JSON.stringify(saved), derived = derive(v.theme.accent);
-  const bad = { name: !v.name.trim() ? "Give the shop a name." : undefined, ...legalProblems(v.legal), home: emptySection(v.home), accent: !derived ? "Type a colour such as #0b4a7a." : undefined, days: !Number.isInteger(v.return_days ?? 7) || (v.return_days ?? 7) < 0 || (v.return_days ?? 7) > 90 ? "Type a number from 0 to 90." : undefined };
+  const changed = JSON.stringify(v) !== JSON.stringify(saved), derived = derive(v.theme.accent), second = v.theme.highlight;
+  const setSecond = (x: string) => setV((o) => { const { highlight: _, ...rest } = o.theme; return { ...o, theme: x ? { ...rest, highlight: x } : rest }; });
+  const bad = { name: !v.name.trim() ? "Give the shop a name." : undefined, ...legalProblems(v.legal), home: emptySection(v.home), accent: !derived ? "Type a colour such as #0b4a7a." : undefined, second: second && derived && !derive(v.theme.accent, second) ? "Type a colour such as #f4b33d." : undefined, days: !Number.isInteger(v.return_days ?? 7) || (v.return_days ?? 7) < 0 || (v.return_days ?? 7) > 90 ? "Type a number from 0 to 90." : undefined };
   const { hash } = useLocation(), unready = legalMissing(saved.legal);
   useEffect(() => { if (hash === "#legal") toLegal(); }, [hash]);
   useEffect(() => { if (!changed) return; const warn = (e: BeforeUnloadEvent) => e.preventDefault(); window.addEventListener("beforeunload", warn); return () => window.removeEventListener("beforeunload", warn); }, [changed]);
@@ -55,6 +56,8 @@ function Editor({ saved, logo: oldLogo, home }: { saved: ShopSettings; logo: Med
           <Card title="Look">
             <div className={s.colour}><input type="color" aria-label="Pick the main colour" value={derived ? v.theme.accent : "#0b4a7a"} onChange={(e) => theme("accent", e.target.value)} /><TextField label="Main colour" value={v.theme.accent} maxLength={7} error={bad.accent} onChange={(e) => theme("accent", e.target.value.trim().toLowerCase())} /></div>
             {derived && <div role="status">{derived.adjusted ? <Note tone="wait">White pages need 4.5 to 1 contrast. This colour has {derived.ratio.toFixed(1)}. Text and buttons use the darker {derived.light["--ly-accent"]} instead.</Note> : <Note tone="ok">Easy to read: {derived.ratio.toFixed(1)} to 1 contrast. The rule is 4.5.</Note>}</div>}
+            <div className={s.colour}><input type="color" aria-label="Pick the second colour" value={second && !bad.second ? second : "#f4b33d"} onChange={(e) => setSecond(e.target.value)} /><TextField label="Second colour" optional value={second ?? ""} maxLength={7} error={bad.second} onChange={(e) => setSecond(e.target.value.trim().toLowerCase())} /></div>
+            <p className="small soft">Your team and trade buyers see both colours and your logo in Desk and Trade.</p>
             <SelectField label="Letters" value={v.theme.font} onChange={(e) => theme("font", e.target.value as Theme["font"])}><option value="anek">Anek, for ten Indian scripts</option><option value="system">The letters of the device</option><option value="serif">Serif</option></SelectField>
             <div className={ui.field}><label className={ui.label} htmlFor="radius">Corners: {v.theme.radius} px</label><input id="radius" type="range" min={0} max={16} value={v.theme.radius} onChange={(e) => theme("radius", Number(e.target.value))} /></div>
             <SelectField label="Light or dark" value={v.theme.mode} onChange={(e) => theme("mode", e.target.value as Theme["mode"])}><option value="auto">Follow the shopper's device</option><option value="light">Always light</option><option value="dark">Always dark</option></SelectField>
@@ -98,13 +101,14 @@ export function textBlocks(text: string): Extract<HomeSection, { type: "text" }>
 }
 /** The real tokens on real parts, scoped to this box, in both modes. */
 function Preview({ theme, name }: { theme: Theme; name: string }) {
-  const id = `sample${useId().replace(/\W/g, "")}`, [dark, setDark] = useState(false), css = derive(theme.accent), text = css ? themeCss(theme, css, `#${id}`) : "";
+  const id = `sample${useId().replace(/\W/g, "")}`, [dark, setDark] = useState(false), css = derive(theme.accent, theme.highlight) ?? derive(theme.accent), text = css ? themeCss(theme, css, `#${id}`) : "";
   const [sheet] = useState(() => new CSSStyleSheet());
   useEffect(() => { document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet]; return () => { document.adoptedStyleSheets = document.adoptedStyleSheets.filter((x) => x !== sheet); }; }, [sheet]);
   useEffect(() => { sheet.replaceSync(text); }, [sheet, text]);
   return (
     <div className={s.preview}><div className={`${ui.row} ${ui.between}`}><h2 className={ui.h2}>Preview</h2><Button aria-pressed={dark} onClick={() => setDark(!dark)}><Icon name={dark ? "moon" : "sun"} size={16} />{dark ? "Dark" : "Light"}</Button></div>
       <div id={id} className={s.sample} data-mode={dark ? "dark" : "light"} data-theme-sample inert aria-label="Preview of the shop"><div className={s.samplebar}><b>{name || "Your shop"}</b><span className={ui.btn}>Cart</span></div>
-        <div className={s.samplebody}><div className={s.samplepic}><Icon name="box" size={48} /></div><div className={ui.stack}><h3>A product with its price</h3><p style={{ fontSize: "1.75rem", fontWeight: 650, lineHeight: 1 }}>₹1,349</p><Proof title="Why this price" open rows={[{ label: "Shop price", value: "₹1,499" }, { label: "Offer, ends 31 Dec", value: "−₹150" }, { label: "You pay", value: "₹1,349", sum: true }]} /><span><Tag tone="ok">In stock</Tag></span><span className={`${ui.btn} ${ui.primary}`}>Add to cart</span></div></div></div></div>
+        <div className={s.samplebody}><div className={s.samplepic}><Icon name="box" size={48} /></div><div className={ui.stack}><h3>A product with its price</h3><p style={{ fontSize: "1.75rem", fontWeight: 650, lineHeight: 1 }}>₹1,349</p><Proof title="Why this price" open rows={[{ label: "Shop price", value: "₹1,499" }, { label: "Offer, ends 31 Dec", value: "−₹150" }, { label: "You pay", value: "₹1,349", sum: true }]} /><span><Tag tone="ok">In stock</Tag></span><span className={`${ui.btn} ${ui.primary}`}>Add to cart</span></div></div>
+        <div className={s.samplemenu}><span aria-current="true"><Icon name="orders" size={18} />Orders</span><span><Icon name="box" size={18} />Products</span><span><Icon name="people" size={18} />People</span></div></div></div>
   );
 }

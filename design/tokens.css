@@ -25,13 +25,15 @@
   --ly-success-soft: #e2f0e8;
   --ly-focus: #0b4a7a;
 
-  /* Brand: Lynerrum's own ground and signal. A tenant's Store uses neither. */
+  /* Brand: the ground of the side menu, and its signal. These are Lynerrum's own. In
+     Desk and Trade the server puts the colours of the shop in their place. */
   --ly-brand: #0a3354;
   --ly-brand-deep: #06233b;
   --ly-brand-raised: #164566;
   --ly-on-brand: #f3f8fc;
   --ly-on-brand-soft: #b4cbdd;
   --ly-brand-line: #2a5674;
+  --ly-brand-active: #fce8c5;
   --ly-signal: #f4b33d; /* marigold */
   --ly-signal-strong: #ffc661;
   --ly-on-signal: #06233b;
@@ -95,6 +97,7 @@
   --ly-on-brand: #eef5fa;
   --ly-on-brand-soft: #a5bfd2;
   --ly-brand-line: #214a65;
+  --ly-brand-active: #f8d18b;
   --ly-signal: #f4b33d;
   --ly-signal-strong: #ffc661;
   --ly-on-signal: #06233b;

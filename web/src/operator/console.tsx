@@ -35,7 +35,7 @@ function Inside() {
   if (me.isPending) return <main><Bones rows={8} /></main>;
   if (!me.data) return isStatus(me.error, 401) ? <SignIn /> : <main><Failure error={me.error} retry={() => void me.refetch()} /></main>;
   return (
-    <Workspace name="Lynerrum" kind="Console" who={{ name: me.data.email ?? "Operator" }} out={out} places={[{ to: "/", label: "Shops", icon: "shelf" }, { to: "/plans", label: "Plans", icon: "tag" }, { to: "/health", label: "Health", icon: "server" }, { to: "/trail", label: "Trail", icon: "journal" }]}>
+    <Workspace kind="Console" who={{ name: me.data.email ?? "Operator" }} out={out} places={[{ to: "/", label: "Shops", icon: "shelf" }, { to: "/plans", label: "Plans", icon: "tag" }, { to: "/health", label: "Health", icon: "server" }, { to: "/trail", label: "Trail", icon: "journal" }]}>
       <Routes><Route index element={<Tenants />} /><Route path="new" element={<NewTenant />} /><Route path="tenants/:id" element={<TenantPage />} /><Route path="plans" element={<Plans />} /><Route path="health" element={<HealthPage />} /><Route path="trail" element={<TrailPage />} /><Route path="*" element={<Empty title="There is no screen here" action={<ButtonLink to="/">Go to shops</ButtonLink>} />} /></Routes>
     </Workspace>
   );

@@ -36,8 +36,9 @@ function Arrive() {
   const { pathname, hash } = useLocation();
   useEffect(() => {
     if (hash) { document.getElementById(hash.slice(1))?.scrollIntoView(); return; }
-    window.scrollTo(0, 0);
     const main = document.querySelector<HTMLElement>("main");
+    // A workspace scrolls its page, and the Store the window.
+    window.scrollTo(0, 0); main?.scrollTo(0, 0);
     if (main && document.activeElement && document.activeElement !== document.body) { main.tabIndex = -1; main.style.outline = "none"; main.focus({ preventScroll: true }); }
   }, [pathname, hash]);
   return null;

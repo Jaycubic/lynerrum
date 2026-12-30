@@ -26,8 +26,18 @@ function until(color: string, towards: string, grounds: (c: string) => readonly 
 }
 
 export interface Derived { light: Record<string, string>; dark: Record<string, string>; adjusted: boolean; ratio: number }
-export function derive(accent: string): Derived | null {
-  if (!HEX.test(accent)) return null;
+/** The ground of the side menu: dark in both modes, from `raised` through `brand` to `deep`. */
+function menu(accent: string, highlight: string | undefined, dark: boolean): Record<string, string> {
+  const W = "#ffffff", K = "#000000", first = (from: string, to: string, fits: (c: string) => boolean) => { for (let i = 0; i <= 50; i++) { const c = mix(from, to, i / 50); if (fits(c)) return c; } return to; };
+  const soft = (c: string) => mix(W, c, 0.18), line = (c: string) => mix(c, W, 0.14);
+  const seen = first(dark ? mix(accent, K, 0.2) : accent, W, (c) => contrast(c, K) >= 2);
+  const raised = first(seen, K, (c) => contrast(soft(c), c) >= 4.5 && contrast(W, line(c)) >= 4.5);
+  const signal = first(highlight ?? mix(accent, W, 0.6), W, (c) => contrast(c, K) >= 3.5 * contrast(raised, K)); // lighter by that much, not darker
+  return { "--ly-brand": mix(raised, K, 0.22), "--ly-brand-deep": mix(raised, K, 0.5), "--ly-brand-raised": raised, "--ly-brand-line": line(raised), "--ly-brand-active": mix(signal, W, dark ? 0.4 : 0.7), "--ly-on-brand": W, "--ly-on-brand-soft": soft(raised), "--ly-signal": signal, "--ly-signal-strong": mix(signal, W, 0.25), "--ly-on-signal": "#16202b" };
+}
+export function derive(accent: string, highlight?: string | null): Derived | null {
+  if (!HEX.test(accent) || (highlight && !HEX.test(highlight))) return null;
+  const second = highlight?.toLowerCase() || undefined;
   const asked = accent.toLowerCase();
   const softLight = (c: string) => mix(c, "#ffffff", 0.88), softDark = (c: string) => mix(c, "#0f161d", 0.78);
   const light = until(asked, "#000000", (c) => [...LIGHT, softLight(c)]);
@@ -35,8 +45,8 @@ export function derive(accent: string): Derived | null {
   const roles = (accent: string, strong: string, soft: string, on: string) =>
     ({ "--ly-accent": accent, "--ly-accent-strong": strong, "--ly-accent-soft": soft, "--ly-on-accent": on, "--ly-focus": accent });
   return {
-    light: roles(light, mix(light, "#000000", 0.35), softLight(light), "#ffffff"),
-    dark: roles(dark, mix(dark, "#ffffff", 0.35), softDark(dark), "#0f161d"),
+    light: { ...roles(light, mix(light, "#000000", 0.35), softLight(light), "#ffffff"), ...menu(asked, second, false) },
+    dark: { ...roles(dark, mix(dark, "#ffffff", 0.35), softDark(dark), "#0f161d"), ...menu(asked, second, true) },
     adjusted: light !== asked,
     ratio: Math.min(...LIGHT.map((g) => contrast(asked, g))),
   };
@@ -74,6 +84,8 @@ const media = () => window.matchMedia("(prefers-color-scheme: dark)");
 export function chosenMode(): Mode | null {
   try { const v = localStorage.getItem(KEY); return v === "light" || v === "dark" || v === "auto" ? v : null; } catch { return null; }
 }
+/** What the person chose, or else what the shop asks for. */
+export const modeNow = (): Mode => chosenMode() ?? rule;
 function paint(): void {
   const mode = host ?? chosenMode() ?? rule;
   const now = mode === "auto" ? (media().matches ? "dark" : "light") : mode;

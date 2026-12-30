@@ -5,6 +5,8 @@ import { cx } from "./cx";
 import g from "./gate.module.css";
 import { useTitle } from "./kit";
 import { Ledger, Mark, type Line } from "./mark";
+import { Powered } from "./powered";
+import { ShopFaceOf, type ShopFace } from "./shop";
 
 type Kind = "Desk" | "Trade" | "Console";
 /** The sums are right. They are examples, and say so. */
@@ -13,17 +15,17 @@ const ABOUT: Record<Kind, { says: string; title: string; lines: Line[]; sum: Lin
   Trade: { says: "Your contract prices, your orders and what you owe, in one account for your business.", title: "An example order", lines: [{ label: "12 cases at ₹1,150", value: "₹13,800.00" }, { label: "Contract, 8% off", value: "−₹1,104.00" }, { label: "GST 5%", value: "₹634.80" }], sum: { label: "Your business pays", value: "₹13,330.80" } },
   Console: { says: "Open and look after shops without seeing inside them. Each change leaves a line in the trail.", title: "An example trail", lines: [{ label: "Shop opened", value: "09:12" }, { label: "Domain proved", value: "09:15" }, { label: "Plan changed", value: "11:40" }], sum: { label: "On the trail", value: "3 lines" } },
 };
-/** `brand` is the name of the shop in Trade, where buyers know the shop and not Lynerrum. */
-export function Gate({ kind, brand, title, children }: { kind: Kind; brand?: string; title: string; children: ReactNode }) {
+/** `shop` is whose Desk or Trade it is: staff and buyers know the shop and not Lynerrum. */
+export function Gate({ kind, shop, title, children }: { kind: Kind; shop?: ShopFace | undefined; title: string; children: ReactNode }) {
   useTitle(title);
   const about = ABOUT[kind];
   return (
     <main className={g.gate}>
       <div className={g.about}>
-        <p className={g.brand}>{!brand && <Mark size={30} />}<span>{brand ?? "Lynerrum"} <span className={g.kind}>{kind}</span></span></p>
+        <p className={g.brand}>{shop ? <ShopFaceOf shop={shop} className={cx(shop.logo && g.logo)} /> : <Mark size={30} />}<span>{shop?.name ?? "Lynerrum"} <span className={g.kind}>{kind}</span></span></p>
         <div className={g.story}><p className={g.says}>{about.says}</p><Ledger title={about.title} lines={about.lines} sum={about.sum} /></div>
       </div>
-      <div className={g.side}><div className={g.form}><h1>{title}</h1>{children}</div></div>
+      <div className={g.side}><div className={g.form}><h1>{title}</h1>{children}</div>{shop && <div className={g.powered}><Powered /></div>}</div>
     </main>
   );
 }

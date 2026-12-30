@@ -366,8 +366,18 @@ pub async fn page(State(state): State<AppState>, request: Request) -> Result<Res
             if root == "/operator" && crate::console::at_console(&state, &parts.headers).is_none() {
                 return Err(Problem::not_found());
             }
-            let body = template.render("", &staff_head(title), "");
-            let policy = content_policy(&policy, None);
+            let info = if root == "/operator" {
+                None
+            } else {
+                staff_shop(&state, &parts.headers).await?
+            };
+            let Some(info) = info else {
+                let body = template.render("", &staff_head(title), "");
+                let policy = content_policy(&policy, None);
+                return html(StatusCode::OK, body, &policy, &parts.headers);
+            };
+            let (body, css) = staff_page(template, title, &info, None)?;
+            let policy = content_policy(&policy, Some(&css));
             return html(StatusCode::OK, body, &policy, &parts.headers);
         }
     }
@@ -384,14 +394,8 @@ pub async fn page(State(state): State<AppState>, request: Request) -> Result<Res
             return Err(Problem::not_found());
         };
         let origins = lynerrum_storefront::origins(&mut tx).await?;
-        let css = lynerrum_storefront::theme_rules(&info.theme);
-        let head = staff_head(title) + &lynerrum_storefront::style_tag(&css);
-        let answers = answers(&info, [("panel".to_owned(), json!({ "origins": origins }))])?;
-        let body = template.render(
-            &lynerrum_storefront::attributes(&info.theme, &info.locale),
-            &head,
-            &lynerrum_storefront::data_script(answers),
-        );
+        let panel = ("panel".to_owned(), json!({ "origins": origins }));
+        let (body, css) = staff_page(template, title, &info, Some(panel))?;
         let policy = content_policy(&Policy::Panel(&origins), Some(&css));
         return html(StatusCode::OK, body, &policy, &parts.headers);
     }
@@ -425,6 +429,36 @@ fn staff_head(title: &str) -> String {
         "<title>{}</title><meta name=\"robots\" content=\"noindex\">",
         lynerrum_storefront::escape(title)
     )
+}
+
+/// The shop whose staff or trade buyers open this address, so that the page shows its
+/// colours from the first moment. A shop that is closing still has its Desk.
+async fn staff_shop(state: &AppState, headers: &HeaderMap) -> Result<Option<ShopInfo>, Problem> {
+    let Some(host) = crate::shop::host(headers) else {
+        return Ok(None);
+    };
+    let Some(scope) = state.db.resolve_staff_domain(&host).await? else {
+        return Ok(None);
+    };
+    state.limits.check(crate::limit::TENANT, scope.tenant())?;
+    let mut tx = state.db.tenant_tx(&scope, "shop.staff_page").await?;
+    info(&mut tx).await.map(Some)
+}
+
+/// A page of Desk or Trade in the look of the shop, and the style that it holds.
+fn staff_page(
+    template: &Template,
+    title: &str,
+    info: &ShopInfo,
+    data: Option<(String, Value)>,
+) -> Result<(String, String), Problem> {
+    let css = lynerrum_storefront::theme_rules(&info.theme);
+    let body = template.render(
+        &lynerrum_storefront::attributes(&info.theme, &info.locale),
+        &(staff_head(title) + &lynerrum_storefront::style_tag(&css)),
+        &lynerrum_storefront::data_script(answers(info, data)?),
+    );
+    Ok((body, css))
 }
 
 /// The first data of a page, by the address of the API that would give it.

@@ -11,6 +11,7 @@ import { Gate } from "../ui/gate";
 import { BackToSignIn, GoogleButton, GoogleReturn, Or } from "../ui/google";
 import { Button, CodeField, Dialog, Failure, Note, PasswordField, TextField, ui, useForm } from "../ui/kit";
 import { useFramed } from "../ui/panel";
+import { useShopInfo } from "../ui/shop";
 
 export const Session = createContext<StaffSession | null>(null);
 export function useStaff(): StaffSession & { can: (need?: string) => boolean } {
@@ -21,13 +22,13 @@ export function useStaff(): StaffSession & { can: (need?: string) => boolean } {
 const code = (text: string) => !/^\d{6}$/.test(text.trim()) && !/^[a-z0-9-]{8,24}$/i.test(text.trim()) && "Type the 6 digits, or a recovery code.";
 
 export function SignIn() {
-  const client = useQueryClient(), [step, setStep] = useState<"password" | "code">("password"), { pathname } = useLocation(), framed = useFramed();
+  const client = useQueryClient(), [step, setStep] = useState<"password" | "code">("password"), { pathname } = useLocation(), framed = useFramed(), shop = useShopInfo();
   // Google refuses to open inside a frame, so a panel does not offer it.
   const google = useGet(framed ? null : staff.signInOptions(), { stale: 300_000 }).data?.google === true;
   const form = useForm({ email: "", password: "", code: "" }, (v) => ({ email: !isEmail(v.email.trim()) && "Type your work email.", password: !v.password && "Type your password.", code: step === "code" && code(v.code) }));
   const send = useSend(staff.signIn, { done: (s) => client.setQueryData(keyOf(staff.session()), s), failed: (e) => { if (hasCode(e, "code_required")) setStep("code"); } });
   return (
-    <Gate kind="Desk" title={step === "code" ? "One more step" : "Sign in"}>
+    <Gate kind="Desk" shop={shop} title={step === "code" ? "One more step" : "Sign in"}>
       <form className={ui.stack} noValidate onSubmit={form.submit((v) => void send.run({ email: v.email.trim(), password: v.password, ...(step === "code" ? { code: v.code.trim() } : {}) }))}>
         {step === "password" ? <><TextField label="Email" type="email" autoComplete="username" autoFocus {...form.bind("email")} /><PasswordField label="Password" autoComplete="current-password" {...form.bind("password")} /></>
           : <CodeField key="code" recovery label="Code from your authenticator app" autoFocus hint="Lost your phone? Use one of your recovery codes." {...form.bind("code")} />}
@@ -43,9 +44,9 @@ export function SignIn() {
 /** Only a screen of this Desk, so that nothing else can be opened after a sign-in. */
 export const deskPath = (to: string): string => /^\/desk\/(?![/\\])/.test(to) ? to.slice(5) : "/";
 export function GoogleSignInReturn() {
-  const client = useQueryClient(), go = useNavigate();
+  const client = useQueryClient(), go = useNavigate(), shop = useShopInfo();
   return (
-    <Gate kind="Desk" title="Sign in with Google">
+    <Gate kind="Desk" shop={shop} title="Sign in with Google">
       <GoogleReturn make={(code, state, two_factor_code) => staff.signInWithGoogle({ code, state, ...(two_factor_code ? { two_factor_code } : {}) })} retry={() => staff.startGoogle("/desk")} back={<BackToSignIn to="/" />}
         done={(x) => { client.setQueryData(keyOf(staff.session()), x.session); void go(deskPath(x.return_to), { replace: true }); }} />
       <p className="small soft">Google only shows who you are. It works for people whom the shop has invited, with the same email address.</p>
@@ -53,11 +54,11 @@ export function GoogleSignInReturn() {
   );
 }
 export function Invite() {
-  const { token = "" } = useParams(), client = useQueryClient(), go = useNavigate();
+  const { token = "" } = useParams(), client = useQueryClient(), go = useNavigate(), shop = useShopInfo();
   const form = useForm({ password: "", again: "" }, (v) => ({ password: v.password.length < 12 && "Use at least 12 letters. A short sentence works well.", again: v.again !== v.password && "The two do not match." }));
   const send = useSend(staff.acceptInvite, { done: (s) => { client.setQueryData(keyOf(staff.session()), s); void go("/security", { replace: true }); } });
   return (
-    <Gate kind="Desk" title="Join the shop">
+    <Gate kind="Desk" shop={shop} title="Join the shop">
       <p>Choose a password. Next, you connect an authenticator app.</p>
       <form className={ui.stack} noValidate onSubmit={form.submit((v) => void send.run(token, v.password))}>
         <PasswordField strength label="New password" autoComplete="new-password" hint="12 letters or more. A short sentence works well." {...form.bind("password")} /><PasswordField label="New password again" autoComplete="new-password" {...form.bind("again")} />

@@ -31,6 +31,7 @@ for (const tone of ["accent", "danger", "notice", "success"]) pairs.push([tone, 
 pairs.push(["on-accent", "accent", 4.5], ["on-accent", "accent-strong", 4.5]);
 
 for (const bg of ["brand", "brand-deep", "brand-raised"]) pairs.push(["on-brand", bg, 4.5], ["on-brand-soft", bg, 4.5], ["signal", bg, 3]);
+pairs.push(["brand-deep", "on-brand", 4.5], ["brand-deep", "brand-active", 4.5], ["on-brand", "brand-line", 4.5]);
 pairs.push(["on-signal", "signal", 4.5], ["on-signal", "signal-strong", 4.5]);
 
 let failures = 0;

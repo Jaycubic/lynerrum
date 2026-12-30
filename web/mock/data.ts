@@ -128,7 +128,7 @@ draft.product = { ...draft.product, id: uid("p-draft"), slug: "paniyaram-pan", t
 draft.prices = { [uid("v-draft")]: { tiers: [], low30: null, stock: 0 } }; draft.rating = null;
 items.push(draft);
 
-export const theme: Theme = { accent: "#0b4a7a", font: "anek", radius: 6, mode: "auto", density: "comfortable" };
+export const theme: Theme = { accent: "#0b4a7a", highlight: "#f4b33d", font: "anek", radius: 6, mode: "auto", density: "comfortable" };
 export const legal: ShopInfo["legal"] = { business_name: "Lohar Kitchen Private Limited", address: "Unit 4, Example Industrial Estate, Hadapsar, Pune, Maharashtra 411013", gstin: gst("27AAACL1234C1Z"), support_email: "help@lohar.example.test", support_phone: "020 5550 0142", grievance_officer: "Grievance desk, grievance@lohar.example.test" };
 const mediaOf = (slug: string) => items.find((i) => i.product.slug === slug)?.product.media[0] ?? null;
 export const shop: Omit<ShopInfo, "theme_css" | "categories" | "sign_in"> = {

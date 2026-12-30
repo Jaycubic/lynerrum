@@ -7,6 +7,7 @@ import { useSessionEnd, useSignOut } from "../lib/session";
 import { isStatus } from "../lib/problem";
 import type { IconName } from "../ui/icons";
 import { Bones, ButtonLink, Empty, Failure, useDebounced, useToast } from "../ui/kit";
+import { useShopInfo, useShopLook } from "../ui/shop";
 import { Page, Palette, Workspace, type Hit, type Place } from "../ui/work";
 import { GoogleSignInReturn, Invite, Session, SignIn, useStaff } from "./session";
 import { TodayPage } from "./today";
@@ -15,24 +16,25 @@ type Module = Record<string, ComponentType>;
 const from = (load: () => Promise<unknown>, name: string) => lazy(() => load().then((m) => { const part = (m as Module)[name]; if (!part) throw new Error(name); return { default: part }; }));
 const orders = () => import("./orders"), products = () => import("./products"), stock = () => import("./stock"), prices = () => import("./prices"), people = () => import("./people"), trade = () => import("./trade"), reports = () => import("./reports"), settings = () => import("./settings"), shop = () => import("./shop"), delivery = () => import("./delivery"), payments = () => import("./payments"), data = () => import("./data"), google = () => import("./google");
 
-/** One table for the routes, the side list, the palette and what a person may open. */
-interface Screen { path: string; need?: string; page: ComponentType; nav?: [label: string, icon: IconName, group?: string] }
+/** One table for the routes, the two menus, the palette and what a person may open. */
+interface Screen { path: string; need?: string; page: ComponentType; nav?: [label: string, icon: IconName, group: string]; also?: string[] }
+const ICONS: Record<string, IconName> = { Orders: "orders", Products: "box", People: "people", Reports: "chart", Settings: "gear", Connections: "plug" };
 const SCREENS: Screen[] = [
-  { path: "/orders", need: "orders:read", page: from(orders, "Orders"), nav: ["Orders", "orders"] },
+  { path: "/orders", need: "orders:read", page: from(orders, "Orders"), nav: ["Orders", "orders", "Orders"] },
   { path: "/orders/:id", need: "orders:read", page: from(orders, "OrderDetail") },
   { path: "/orders/:id/invoice", need: "orders:read", page: from(orders, "OrderInvoice") },
   { path: "/orders/:id/credit-notes", need: "orders:read", page: from(orders, "OrderCreditNotes") },
-  { path: "/returns", need: "orders:read", page: from(orders, "Returns"), nav: ["Returns", "returns"] },
-  { path: "/reviews", need: "orders:read", page: from(people, "Reviews"), nav: ["Reviews", "star"] },
-  { path: "/products", need: "catalog:read", page: from(products, "Products"), nav: ["Products", "box", "Shop"] },
+  { path: "/returns", need: "orders:read", page: from(orders, "Returns"), nav: ["Returns", "returns", "Orders"] },
+  { path: "/reviews", need: "orders:read", page: from(people, "Reviews"), nav: ["Reviews", "star", "Orders"] },
+  { path: "/products", need: "catalog:read", page: from(products, "Products"), nav: ["Products", "box", "Products"] },
   { path: "/products/import", need: "catalog:write", page: from(products, "ImportProducts") },
   { path: "/products/:id", need: "catalog:read", page: from(products, "ProductEditor") },
-  { path: "/categories", need: "catalog:read", page: from(products, "Categories"), nav: ["Categories", "shelf", "Shop"] },
-  { path: "/stock", need: "stock:read", page: from(stock, "Stock"), nav: ["Stock", "server", "Shop"] },
+  { path: "/categories", need: "catalog:read", page: from(products, "Categories"), nav: ["Categories", "shelf", "Products"] },
+  { path: "/stock", need: "stock:read", page: from(stock, "Stock"), nav: ["Stock", "server", "Products"], also: ["/places"] },
   { path: "/places", need: "stock:read", page: from(stock, "Places") },
-  { path: "/prices", need: "prices:read", page: from(prices, "PriceLists"), nav: ["Prices", "tag", "Shop"] },
+  { path: "/prices", need: "prices:read", page: from(prices, "PriceLists"), nav: ["Prices", "tag", "Products"] },
   { path: "/prices/:id", need: "prices:read", page: from(prices, "PriceListPage") },
-  { path: "/offers", need: "prices:read", page: from(prices, "Offers"), nav: ["Offers", "bell", "Shop"] },
+  { path: "/offers", need: "prices:read", page: from(prices, "Offers"), nav: ["Offers", "bell", "Products"] },
   { path: "/customers", need: "customers:read", page: from(people, "Customers"), nav: ["Customers", "people", "People"] },
   { path: "/customers/:id", need: "customers:read", page: from(people, "CustomerPage") },
   { path: "/trade", need: "trade:read", page: from(trade, "Organisations"), nav: ["Trade accounts", "trade", "People"] },
@@ -45,17 +47,18 @@ const SCREENS: Screen[] = [
   { path: "/settings/delivery", need: "settings:read", page: from(delivery, "Delivery"), nav: ["Delivery", "truck", "Settings"] },
   { path: "/settings/payments", need: "settings:read", page: from(payments, "Payments"), nav: ["Payments", "card", "Settings"] },
   { path: "/settings/staff", need: "staff:manage", page: from(settings, "Team"), nav: ["Staff", "person", "Settings"] },
-  { path: "/settings/google", need: "settings:read", page: from(google, "GoogleSettings"), nav: ["Google sign-in", "key", "Settings"] },
-  { path: "/settings/keys", need: "settings:read", page: from(settings, "Keys"), nav: ["API keys", "bolt", "Settings"] },
-  { path: "/settings/webhooks", need: "webhooks:manage", page: from(settings, "Webhooks"), nav: ["Webhooks", "link", "Settings"] },
-  { path: "/settings/extensions", need: "extensions:manage", page: from(settings, "Extensions"), nav: ["Extensions", "plug", "Settings"] },
-  { path: "/settings/embedding", need: "settings:read", page: from(settings, "Embedding"), nav: ["Embedding", "external", "Settings"] },
   { path: "/settings/data", need: "staff:manage", page: from(data, "ShopData"), nav: ["Take your data", "download", "Settings"] },
   { path: "/security", page: from(settings, "Security"), nav: ["Your sign-in", "lock", "Settings"] },
+  { path: "/settings/google", need: "settings:read", page: from(google, "GoogleSettings"), nav: ["Google sign-in", "key", "Connections"] },
+  { path: "/settings/keys", need: "settings:read", page: from(settings, "Keys"), nav: ["API keys", "bolt", "Connections"] },
+  { path: "/settings/webhooks", need: "webhooks:manage", page: from(settings, "Webhooks"), nav: ["Webhooks", "link", "Connections"] },
+  { path: "/settings/extensions", need: "extensions:manage", page: from(settings, "Extensions"), nav: ["Extensions", "plug", "Connections"] },
+  { path: "/settings/embedding", need: "settings:read", page: from(settings, "Embedding"), nav: ["Embedding", "external", "Connections"] },
 ];
 
 export function Desk() {
   const session = useGet(staff.session(), { stale: 60_000 });
+  useShopLook();
   // Any read that says "signed out" brings back the sign-in form, at the same address.
   useSessionEnd(staff.session);
   return (
@@ -67,7 +70,7 @@ export function Desk() {
   );
 }
 function Inside() {
-  const me = useStaff(), go = useNavigate(), say = useToast(), [finding, setFinding] = useState(false);
+  const me = useStaff(), shop = useShopInfo(), go = useNavigate(), say = useToast(), [finding, setFinding] = useState(false);
   const today = useGet(me.can("reports:read") ? staff.today() : null, { stale: 30_000, every: 60_000 }).data;
   const out = useSignOut(staff.signOut, staff.session, () => { void go("/"); say("You are signed out."); });
   useEffect(() => {
@@ -76,9 +79,9 @@ function Inside() {
   }, []);
   const counts: Record<string, number | undefined> = { "/orders": today?.to_dispatch, "/returns": today?.returns_waiting, "/reviews": today?.reviews_waiting, "/trade": today?.approvals_waiting, "/stock": today?.low_stock };
   const allowed = SCREENS.filter((x) => me.can(x.need));
-  const places: Place[] = [...(me.can("reports:read") ? [{ to: "/", label: "Today", icon: "today" as const }] : []), ...allowed.flatMap((x) => x.nav ? [{ to: x.path, label: x.nav[0], icon: x.nav[1], ...(x.nav[2] ? { group: x.nav[2] } : {}), count: counts[x.path] }] : [])];
+  const places: Place[] = [...(me.can("reports:read") ? [{ to: "/", label: "Today", icon: "today" as const }] : []), ...allowed.flatMap((x) => x.nav ? [{ to: x.path, label: x.nav[0], icon: x.nav[1], group: x.nav[2], also: x.also, count: counts[x.path] }] : [])];
   return (
-    <Workspace name={me.shop.name} kind="Desk" places={places} who={{ name: me.staff.name || me.staff.email, email: me.staff.email, security: "/security" }} out={out} find={{ open: () => setFinding(true), label: "Find a screen, an order or a product" }} help={<Help />}>
+    <Workspace shop={{ name: me.shop.name, logo: shop?.logo ?? null }} kind="Desk" places={places} icons={ICONS} who={{ name: me.staff.name || me.staff.email, email: me.staff.email, security: "/security" }} out={out} find={{ open: () => setFinding(true), label: "Find a screen, an order or a product" }} help={<Help />}>
       <Suspense fallback={<Bones rows={8} />}>
         <Routes>
           <Route index element={me.can("reports:read") ? <TodayPage /> : <Start places={places} />} />

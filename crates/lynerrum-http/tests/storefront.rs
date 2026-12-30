@@ -9,9 +9,12 @@ use std::sync::Arc;
 
 use axum::body::Body;
 use axum::http::Request;
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
 use lynerrum_http::{Settings, WebFiles};
 use reach_support::{HOST, OTHER_HOST, Reply, Shops, settings, shops};
 use serde_json::{Value, json};
+use sha2::{Digest as _, Sha256};
 use uuid::Uuid;
 
 const SITE: &str = "https://www.host.test";
@@ -134,6 +137,9 @@ async fn bad_settings_are_refused() {
     let mut accent = settings("A");
     accent["theme"]["accent"] = json!("red;}</style><script>alert(1)</script>");
     send(accent).await.is(422, "invalid_body");
+    let mut highlight = settings("A");
+    highlight["theme"]["highlight"] = json!("red;}</style><script>alert(1)</script>");
+    send(highlight).await.is(422, "invalid_body");
     let mut claim = settings("A");
     claim["home"][0]["text"] = json!("Hurry, only 3 left");
     send(claim).await.is(422, "claim_without_evidence");
@@ -484,6 +490,30 @@ async fn staff_pages_come_from_their_own_entry() {
         assert!(policy.contains("frame-ancestors 'none'"), "{path}");
         assert_eq!(policy.contains("razorpay"), app == "trade-desk", "{path}");
     }
+    // Staff see the colours and the name of their own shop from the first moment.
+    let mut look = settings("Shop A");
+    look["theme"]["accent"] = json!("#7a3414");
+    look["theme"]["highlight"] = json!("#E0A030");
+    let saved = put(&shops, "/v1/settings/shop", &look).await.json();
+    assert_eq!(saved["theme"]["highlight"], "#e0a030");
+    for path in ["/desk", "/trade-desk", "/panel/desk"] {
+        let page = shops.visit(HOST, path).await;
+        let (_, css) = page.text.split_once("<style>").unwrap();
+        let css = css.split_once("</style>").unwrap().0;
+        assert!(css.contains("--ly-brand-raised:#7a3414"), "{path}: {css}");
+        assert!(css.contains("--ly-signal:#e0a030"), "{path}: {css}");
+        assert!(page.text.contains("\"name\":\"Shop A\""), "{path}");
+        let hash = STANDARD.encode(Sha256::digest(css));
+        let policy = page.header("content-security-policy");
+        assert!(policy.contains(&format!("'sha256-{hash}'")), "{path}");
+        let other = shops.visit(OTHER_HOST, path).await;
+        assert!(!other.text.contains("#7a3414"), "{path}");
+        assert!(!other.text.contains("Shop A"), "{path}");
+    }
+    // An address that belongs to no shop says so in its own calls, not here.
+    let none = shops.visit("c.example.test", "/desk").await;
+    assert_eq!(none.status, 200);
+    assert!(!none.text.contains("<style>"));
     // The operator's page is only at the hosts of the console.
     shops
         .visit(HOST, "/operator/tenants")

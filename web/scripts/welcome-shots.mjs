@@ -44,7 +44,7 @@ const SHOTS = {
   trade: { sign: "trade", path: "/trade-desk", wide: [1160, 720], narrow: [390, 640], ready: async (p) => {
     const boxes = p.getByRole("textbox", { name: /^Quantity of/ }), want = [24, 12, 0, 60, 6];
     for (let i = 0; i < want.length; i++) { const box = boxes.nth(i); if (want[i] && await box.isEnabled().catch(() => false)) { await box.fill(String(want[i])); await box.press("Tab"); } }
-    await p.evaluate(() => { document.activeElement?.blur(); window.scrollTo(0, 0); });
+    await p.evaluate(() => { document.activeElement?.blur(); document.querySelector("main")?.scrollTo(0, 0); });
   } },
   console: { sign: "console", path: "/operator", wide: [1040, 720], narrow: [390, 560] },
 };

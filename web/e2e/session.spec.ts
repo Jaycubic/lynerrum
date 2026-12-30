@@ -54,5 +54,5 @@ test("a second tab leaves with the first, and the next person starts clean", asy
   const other = await context.newPage(); await other.goto("/desk/orders"); await expect(other.getByText(/LK-\d+/).first()).toBeVisible();
   await signOut(page); await expect(page.getByLabel("Email")).toBeVisible(); await outside(other, /LK-\d+/);
   await page.getByLabel("Email").fill("packer@example.test"); await page.getByLabel("Password").fill("lynerrum-demo"); await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Welcome"); await page.getByRole("button", { name: /^Your account/ }).click(); await expect(page.getByText("packer@example.test")).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Welcome"); await page.getByRole("button", { name: /^Your account/ }).click(); await expect(page.getByText("packer@example.test").filter({ visible: true })).toBeVisible();
 });

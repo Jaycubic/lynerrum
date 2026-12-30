@@ -207,3 +207,43 @@ test("an order whose money the bank took back is not sent", async ({ page }) => 
   await expect(page.getByText(/The buyer's bank took back ₹.* do not send its products/)).toBeVisible(); await sound(page);
   await expect(page.getByRole("button", { name: "Dispatch" })).toHaveCount(0); await expect(page.getByRole("button", { name: "Refund", exact: true })).toHaveCount(0);
 });
+test("departments stand at the side and their pages across the top, and only the page scrolls", async ({ page, isMobile }) => {
+  await signInToDesk(page); await page.goto("/desk/returns"); await expect(page.getByRole("heading", { level: 1, name: "Returns" })).toBeVisible();
+  const tabs = page.getByRole("navigation", { name: "Orders pages" });
+  await expect(tabs.getByRole("link", { name: /^Returns/ })).toHaveAttribute("aria-current", "page");
+  await tabs.getByRole("link", { name: "Reviews" }).click(); await expect(page.getByRole("heading", { level: 1, name: "Reviews" })).toBeVisible();
+  await page.goto("/desk/settings/shop"); await expect(page.getByRole("heading", { level: 1, name: "Shop and theme" })).toBeVisible(); await sound(page);
+  const main = page.getByRole("main"), top = async () => (await page.getByRole("banner").boundingBox())?.y;
+  const before = await top(); await main.evaluate((m) => m.scrollTo(0, 900));
+  expect(await main.evaluate((m) => m.scrollTop)).toBeGreaterThan(300); expect(await page.evaluate(() => window.scrollY)).toBe(0); expect(await top()).toBe(before);
+  if (isMobile) {
+    await page.getByRole("button", { name: "Menu", exact: true }).click(); await page.getByRole("dialog", { name: "Menu" }).getByRole("link", { name: "GST" }).click();
+    await expect(page.getByRole("dialog", { name: "Menu" })).toBeHidden(); await expect(page.getByRole("heading", { level: 1, name: "GST" })).toBeVisible();
+    return;
+  }
+  const side = page.getByRole("navigation", { name: "Desk", exact: true });
+  await side.getByRole("link", { name: "Reports" }).click(); await expect(side.getByRole("link", { name: "Reports" })).toHaveAttribute("aria-current", "true");
+  expect(await main.evaluate((m) => m.scrollTop)).toBe(0);
+  await page.getByRole("button", { name: "Make the menu narrow" }).click(); await sound(page); await page.reload();
+  await expect(page.getByRole("button", { name: "Make the menu wide" })).toBeVisible(); await expect(side.getByRole("link", { name: "Reports" })).toBeVisible();
+  await page.getByRole("button", { name: "Make the menu wide" }).click();
+});
+test("the Desk wears the colours and the name of the shop, before and after the sign-in", async ({ page, isMobile }) => {
+  test.skip(isMobile, "the colours are the same on a phone");
+  const token = (name: string) => page.evaluate((n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim(), name);
+  await page.goto("/desk"); await expect(page.getByRole("main").getByText("Lohar Kitchen").first()).toBeVisible(); const powered = page.getByRole("link", { name: /^Powered by Lynerrum/ }); await expect(powered).toHaveAttribute("href", "https://lynerrum.tech"); await expect(powered).toHaveAttribute("target", "_blank");
+  expect(await token("--ly-brand-raised")).toBe("#0b4a7a"); await sound(page);
+  await signInToDesk(page); await page.goto("/desk/settings/shop"); await expect(powered).toHaveAttribute("href", "https://lynerrum.tech");
+  const save = async (first: string, second: string) => {
+    await page.getByRole("textbox", { name: "Main colour", exact: true }).fill(first); await page.getByRole("textbox", { name: /^Second colour/ }).fill(second);
+    await page.getByRole("button", { name: "Save settings" }).click();
+    const ask = page.getByRole("dialog", { name: "Confirm it is you" }); await Promise.race([ask.waitFor(), page.getByText("Everything is saved.").waitFor()]); if (await ask.isVisible()) await confirmItIsYou(page);
+    await expect(page.getByText("Everything is saved.")).toBeVisible();
+  };
+  for (const [first, second, raised] of [["#7a3414", "#e0a030", "#7a3414"], ["#ffee00", "#ffffff", null], ["#000000", "#000000", null], ["#0b4a7a", "#f4b33d", "#0b4a7a"]] as const) {
+    await save(first, second);
+    if (raised) await expect.poll(() => token("--ly-brand-raised")).toBe(raised);
+    await expect(page.getByRole("img", { name: "Lohar Kitchen" }).or(page.getByRole("banner"))).toBeVisible(); await sound(page);
+    expect(await page.evaluate(() => document.querySelector<HTMLLinkElement>('link[rel="icon"]')?.href)).toMatch(/^data:image\/png/);
+  }
+});

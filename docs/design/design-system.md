@@ -18,7 +18,7 @@ A tenant should look like itself. A person who has used one Lynerrum shop should
 
 The visual world is called **Proof of trade**: a well-kept ledger, in which every figure can show where it comes from.
 
-- **Colour.** Prussian ink for the ground of the brand: the side navigation and one half of each sign-in page. Work happens on white over a cool near-white. **Marigold is the signal**, and it is rare: the mark, the place you are in the side navigation, and the sum in a ledger. It never means a warning; ochre does. A tenant's Store shows neither Prussian ink nor marigold, only the tenant's accent.
+- **Colour.** Prussian ink for the ground of the brand: the side navigation and one half of each sign-in page. Work happens on white over a cool near-white. **Marigold is the signal**, and it is rare: the mark, the place you are in the side navigation, and the sum in a ledger. It never means a warning; ochre does. These two colours are Lynerrum's own, and only the Console and the landing page show them. **Everything a tenant opens is the tenant's**: the Store, Desk and Trade take their colours, logo and tab icon, so that staff who come from the tenant's other systems do not feel they changed to another product. One small line at the foot of the side menu and of the sign-in page, "Powered by Lynerrum", says whose software it is and links to lynerrum.tech.
 - **Mark.** An L whose foot is the rule under a sum. [`web/public/lynerrum.svg`](../../web/public/lynerrum.svg), and `Mark` in `web/src/ui/mark.tsx`.
 - **Motif.** Fine ruled lines, and a double rule under a total. The double rule means "this is the sum" and is used for nothing else.
 - **Type.** [Anek](https://github.com/EkType/Anek), by the Indian foundry Ek Type, under the Open Font License. One family covers Latin, Devanagari and eight more Indian scripts, so regional languages are not a fallback. Its width axis is the voice: wide and heavy for names and headings, narrow for prices, without a second font. Amounts use tabular figures. The web interface serves the font files itself; only the preview loads them from Google Fonts.
@@ -36,12 +36,14 @@ Three layers. Components may use only the second.
 3. **Tenant theme**: a small typed record that sets some roles.
 
 ```json
-{ "accent": "#7a3414", "font": "anek", "radius": 14, "mode": "auto", "density": "comfortable" }
+{ "accent": "#7a3414", "highlight": "#e0a030", "font": "anek", "radius": 14, "mode": "auto", "density": "comfortable" }
 ```
 
-The server validates the theme, derives the hover, soft and dark accents, and **rejects or adjusts any colour that fails contrast**. Tenants never supply raw CSS: it can hide a price, fake a label or leak data. Stripe's Appearance API takes the same allowlist approach.
+The server validates the theme, derives the hover, soft and dark accents and the gradient of the side menu, and **rejects or adjusts any colour that fails contrast**. Tenants never supply raw CSS: it can hide a price, fake a label or leak data. Stripe's Appearance API takes the same allowlist approach.
 
-Contrast floor: 4.5:1 for text, 3:1 for control borders and focus. The test covers three themes in two modes, and the brand and signal roles: 270 pairs.
+Contrast floor: 4.5:1 for text, 3:1 for control borders and focus. The test covers three themes in two modes, and the brand and signal roles: 288 pairs. Property tests in `theme.rs` check the same pairs for any two colours a tenant can pick.
+
+`highlight` is optional. It marks the place a person is in and lights the logo; without it, a tint of the accent does. The ground of the side menu is dark in both modes, so its text is always light, and a very light accent is darkened until that text can be read.
 
 ## Workspaces
 
@@ -67,8 +69,9 @@ Every component ships with these states: default, hover, focus, disabled, loadin
 | **Button** | One primary per region. Label says what happens: "Send order", not "Submit" |
 | **State tag** | Word plus colour, never colour alone |
 | **Table** | Numbers right-aligned, headings stay visible, scrolls inside its own frame on phones |
-| **Account menu** | Name, email, colours, security, and "Sign out" in words. If signing out fails, the menu says so and stays open |
-| **Sign-in page** | Two halves: who you are dealing with, and the form. On a phone the first half is a slim header. The Store shows the tenant's name, logo and accent |
+| **Workspace** | Desk, Trade and the Console share one frame. Departments stand at the side on the gradient of the tenant, and the pages of the open one across the top. The frame is as high as the screen: only the page scrolls. The side menu can shrink to icons, and the choice is kept on the device. A phone gets a drawer with every page |
+| **Account menu** | At the foot of the side menu, on a phone at the top. Name, email, security, and "Sign out" in words. If signing out fails, the menu says so and stays open |
+| **Sign-in page** | Two halves: who you are dealing with, and the form. On a phone the first half is a slim header. Store, Desk and Trade show the tenant's name, logo and colours |
 | **Password** | Can be shown while typing. A new one says in words how good it is |
 | **Code** | One field with large, spaced digits. Pasting works, and the phone offers the code from the message |
 | **Google button** | Google's mark, words and colours, unchanged. Only there when the shop has set it up |

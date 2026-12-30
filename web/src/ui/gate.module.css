@@ -1,10 +1,12 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
-.gate{--gate-ground:var(--ly-brand-deep);--gate-ink:var(--ly-on-brand);--gate-soft:var(--ly-on-brand-soft);--gate-rule:var(--ly-brand-line);--gate-sum:var(--ly-signal);flex:1;display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr)}
+.gate{--gate-ground:radial-gradient(20rem 11rem at 100% 0,color-mix(in srgb,var(--ly-signal) 55%,transparent),transparent),linear-gradient(170deg,var(--ly-brand-raised),var(--ly-brand) 45%,var(--ly-brand-deep));--gate-ink:var(--ly-on-brand);--gate-soft:var(--ly-on-brand-soft);--gate-rule:var(--ly-brand-line);--gate-sum:var(--ly-signal);flex:1;display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr)}
 .about{position:relative;isolation:isolate;display:flex;flex-direction:column;justify-content:space-between;gap:var(--ly-12);padding:clamp(1.5rem,3.5vw,3.5rem);background:var(--gate-ground);color:var(--gate-ink)}
 /* Ruled paper: the ground on which every sum of this product stands. */
 .about::before{content:"";position:absolute;inset:0;z-index:-1;background:repeating-linear-gradient(transparent 0 39px,var(--gate-rule) 39px 40px);opacity:.42;mask-image:linear-gradient(200deg,transparent 30%,#000)}
 .brand{display:flex;align-items:center;gap:var(--ly-3);font-size:1.35rem;font-weight:750;font-stretch:122%;letter-spacing:-.015em;line-height:1.1}
-.brand img{height:44px;width:auto;max-width:14rem;object-fit:contain}
+.brand>img{height:44px;width:auto;max-width:14rem;object-fit:contain}
+.brand .logo{height:92px;max-width:14rem}
+.brand .logo img{height:80px}
 .kind{font-weight:450;font-stretch:100%;letter-spacing:0;color:var(--gate-soft)}
 .story{display:grid;gap:var(--ly-8)}
 .says{font-size:clamp(1.5rem,1rem + 1.35vw,2.25rem);font-weight:650;font-stretch:112%;letter-spacing:-.018em;line-height:1.18;max-width:24ch;text-wrap:balance}
@@ -12,6 +14,8 @@
 .points li{padding-block:var(--ly-3);border-top:1px solid color-mix(in srgb,currentColor 32%,transparent)}
 .points li:last-child{border-bottom:4px double currentColor}
 .side{display:grid;place-items:center;padding:var(--ly-8) clamp(1rem,4vw,3rem);background:var(--ly-surface)}
+.powered{align-self:end;color:var(--ly-ink-soft)}
+.side:has(.powered){grid-template-rows:1fr auto;gap:var(--ly-6)}
 .form{width:min(25rem,100%);display:grid;grid-template-columns:minmax(0,1fr);gap:var(--ly-6)}
 .form h1{font-size:2rem;font-stretch:114%;font-weight:700;letter-spacing:-.018em}
 
@@ -26,6 +30,8 @@
   .gate{grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr}
   .about{padding:var(--ly-4) clamp(1rem,4vw,3rem)}
   .story{display:none}
+  .brand .logo{height:52px;padding:4px}
+  .brand .logo img{height:44px}
   .side{place-items:start center;padding-block:var(--ly-8) var(--ly-12)}
   .shop{min-height:0;margin-top:var(--ly-4)}
 }

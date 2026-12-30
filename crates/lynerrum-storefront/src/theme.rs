@@ -54,6 +54,11 @@ pub struct Theme {
     /// Such as `#0b4a7a`.
     #[schema(pattern = "^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$")]
     pub accent: String,
+    /// A second colour, such as the one beside the main colour in a logo. Desk and Trade
+    /// use it for the place a person is in. Without it, a tint of the accent takes its part.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schema(pattern = "^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$")]
+    pub highlight: Option<String>,
     pub font: Font,
     /// Corner radius in pixels.
     #[schema(maximum = 24)]
@@ -73,6 +78,7 @@ impl Default for Theme {
     fn default() -> Self {
         Self {
             accent: "#0b4a7a".to_owned(),
+            highlight: None,
             font: Font::Anek,
             radius: 6,
             mode: Mode::Auto,
@@ -82,7 +88,7 @@ impl Default for Theme {
 }
 
 impl Theme {
-    /// Checks the record and writes the accent as six lower-case digits.
+    /// Checks the record and writes its colours as six lower-case digits.
     pub fn normalised(mut self) -> Result<Self, StorefrontError> {
         let accent = Rgb::parse(&self.accent)
             .ok_or_else(|| invalid("`accent` must be a colour such as #0b4a7a"))?;
@@ -90,6 +96,11 @@ impl Theme {
             return Err(invalid(format!("`radius` must be from 0 to {MAX_RADIUS}")));
         }
         self.accent = accent.hex();
+        if let Some(asked) = &mut self.highlight {
+            *asked = Rgb::parse(asked)
+                .ok_or_else(|| invalid("`highlight` must be a colour such as #f4b33d"))?
+                .hex();
+        }
         Ok(self)
     }
 
@@ -97,20 +108,31 @@ impl Theme {
     pub fn css(&self) -> ThemeCss {
         // Only a checked record is stored, so the default is never needed.
         let accent = Rgb::parse(&self.accent).unwrap_or(Rgb([0x0b, 0x4a, 0x7a]));
-        let shared = |shades: Shades| {
+        let highlight = self.highlight.as_deref().and_then(Rgb::parse);
+        let shared = |shades: Shades, menu: Menu| {
             BTreeMap::from([
                 ("--ly-accent", shades.accent.hex()),
                 ("--ly-accent-strong", shades.strong.hex()),
                 ("--ly-accent-soft", shades.soft.hex()),
                 ("--ly-on-accent", shades.on_accent.hex()),
                 ("--ly-focus", shades.accent.hex()),
+                ("--ly-brand", menu.brand.hex()),
+                ("--ly-brand-deep", menu.deep.hex()),
+                ("--ly-brand-raised", menu.raised.hex()),
+                ("--ly-brand-line", menu.line.hex()),
+                ("--ly-brand-active", menu.active.hex()),
+                ("--ly-on-brand", WHITE.hex()),
+                ("--ly-on-brand-soft", menu.soft.hex()),
+                ("--ly-signal", menu.signal.hex()),
+                ("--ly-signal-strong", menu.signal.mix(WHITE, 25).hex()),
+                ("--ly-on-signal", LIGHT.ink.hex()),
                 ("--ly-font", self.font.stack().to_owned()),
                 ("--ly-radius", format!("{}px", self.radius)),
             ])
         };
         ThemeCss {
-            light: shared(derive(accent, &LIGHT)),
-            dark: shared(derive(accent, &DARK)),
+            light: shared(derive(accent, &LIGHT), menu(accent, highlight, false)),
+            dark: shared(derive(accent, &DARK), menu(accent, highlight, true)),
         }
     }
 }
@@ -244,6 +266,51 @@ fn derive(asked: Rgb, ground: &Ground) -> Shades {
     }
 }
 
+/// The ground of the side menu and of one half of the sign-in page. It is dark in both
+/// modes, so its text is always light. It runs from `raised` through `brand` to `deep`.
+struct Menu {
+    raised: Rgb,
+    brand: Rgb,
+    deep: Rgb,
+    /// Under the pointer, and thin lines.
+    line: Rgb,
+    soft: Rgb,
+    signal: Rgb,
+    /// The far end of the place a person is in, which starts white.
+    active: Rgb,
+}
+
+fn menu(accent: Rgb, highlight: Option<Rgb>, dark: bool) -> Menu {
+    let steps = || (0..=100).step_by(2);
+    let soft = |ground: Rgb| WHITE.mix(ground, 18);
+    let line = |ground: Rgb| ground.mix(WHITE, 14);
+    let asked = if dark { accent.mix(BLACK, 20) } else { accent };
+    // Black would leave no room for a darker end.
+    let seen = steps()
+        .map(|share| asked.mix(WHITE, share))
+        .find(|c| c.contrast(BLACK) >= 2.0)
+        .unwrap_or(WHITE);
+    let raised = steps()
+        .map(|share| seen.mix(BLACK, share))
+        .find(|c| soft(*c).contrast(*c) >= TEXT && WHITE.contrast(line(*c)) >= TEXT)
+        .unwrap_or(BLACK);
+    let wanted = highlight.unwrap_or_else(|| accent.mix(WHITE, 60));
+    let signal = steps()
+        .map(|share| wanted.mix(WHITE, share))
+        // Lighter by that much, not darker: the other end of the menu is darker still.
+        .find(|c| c.contrast(BLACK) >= 3.5 * raised.contrast(BLACK))
+        .unwrap_or(WHITE);
+    Menu {
+        raised,
+        brand: raised.mix(BLACK, 22),
+        deep: raised.mix(BLACK, 50),
+        line: line(raised),
+        soft: soft(raised),
+        signal,
+        active: signal.mix(WHITE, if dark { 40 } else { 70 }),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use proptest::prelude::*;
@@ -251,8 +318,13 @@ mod tests {
     use super::*;
 
     fn css(accent: &str) -> ThemeCss {
+        two(accent, None)
+    }
+
+    fn two(accent: &str, highlight: Option<&str>) -> ThemeCss {
         let theme = Theme {
             accent: accent.to_owned(),
+            highlight: highlight.map(str::to_owned),
             ..Theme::default()
         };
         theme.normalised().unwrap().css()
@@ -282,8 +354,41 @@ mod tests {
         }
     }
 
+    /// Every pair of the side menu.
+    fn check_menu(accent: &str, highlight: Option<&str>) {
+        let css = two(accent, highlight);
+        for (mode, vars) in [("light", &css.light), ("dark", &css.dark)] {
+            let get = |name: &str| vars[format!("--ly-{name}").as_str()].clone();
+            let mut pairs = vec![
+                ("on-brand", "brand-line", 4.5),
+                ("on-signal", "signal", 4.5),
+                ("on-signal", "signal-strong", 4.5),
+                ("brand-deep", "on-brand", 4.5),
+                ("brand-deep", "brand-active", 4.5),
+            ];
+            for ground in ["brand", "brand-deep", "brand-raised"] {
+                pairs.push(("on-brand", ground, 4.5));
+                pairs.push(("on-brand-soft", ground, 4.5));
+                pairs.push(("signal", ground, 3.0));
+            }
+            for (a, b, least) in pairs {
+                let ratio = contrast(&get(a), &get(b)).unwrap();
+                assert!(
+                    ratio >= least,
+                    "{accent} {highlight:?} {mode}: {a} on {b} is {ratio}"
+                );
+            }
+            assert_ne!(get("brand-raised"), get("brand-deep"), "{accent} {mode}");
+        }
+    }
+
     proptest! {
         #![proptest_config(ProptestConfig::with_cases(4_000))]
+        #[test]
+        fn every_side_menu_can_be_read(a: [u8; 3], b: Option<[u8; 3]>) {
+            check_menu(&Rgb(a).hex(), b.map(|b| Rgb(b).hex()).as_deref());
+        }
+
         #[test]
         fn every_accent_can_be_read_in_both_modes(r: u8, g: u8, b: u8) {
             check(&Rgb([r, g, b]).hex());
@@ -296,7 +401,21 @@ mod tests {
             "#000", "#fff", "#ff0", "#f00", "#0f0", "#00f", "#0ff", "#777777",
         ] {
             check(accent);
+            check_menu(accent, None);
+            check_menu(accent, Some(accent));
         }
+    }
+
+    /// `web/test/theme.test.ts` holds the same values: the theme editor shows them early.
+    #[test]
+    fn the_side_menu_takes_the_colours_of_the_shop() {
+        let css = two("#7a3414", Some("#e0a030"));
+        let get = |name: &str| css.light[name].as_str();
+        assert_eq!(get("--ly-brand-raised"), "#7a3414");
+        assert_eq!(get("--ly-brand"), "#5f2910");
+        assert_eq!(get("--ly-brand-deep"), "#3d1a0a");
+        assert_eq!(get("--ly-signal"), "#e0a030");
+        assert_eq!(get("--ly-brand-active"), "#f6e3c1");
     }
 
     #[test]
@@ -335,6 +454,11 @@ mod tests {
                 ..Theme::default()
             };
             assert!(theme.normalised().is_err(), "{bad}");
+            let theme = Theme {
+                highlight: Some(bad.to_owned()),
+                ..Theme::default()
+            };
+            assert!(theme.normalised().is_err(), "highlight {bad}");
         }
         let round = Theme {
             radius: 25,
